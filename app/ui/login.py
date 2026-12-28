@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.services import auth
 from app.ui.workspace import Workspace
 from app.ui.reports import ReportsTab
+from app.ui.stock_import import ImportTab
 
 
 class Application(tk.Tk):
@@ -65,7 +66,10 @@ class Application(tk.Tk):
         ttk.Label(self.panel, text=self.engine.url.username).pack(anchor="w")
         notebook = ttk.Notebook(self.panel)
         notebook.pack(fill="both", expand=True, pady=8)
-        notebook.add(Workspace(notebook,self),text="  Рабочее место  ")
+        workspace = Workspace(notebook, self)
+        notebook.add(workspace, text="  Рабочее место  ")
+        if self.user.rolname == "sc_storekeeper":
+            notebook.add(ImportTab(notebook, self, workspace), text="  Импорт поставки  ")
         notebook.add(ReportsTab(notebook,self),text="  Отчёты  ")
         if self.user.rolname == "sc_admin":
             access = ttk.Frame(notebook,padding=15)
