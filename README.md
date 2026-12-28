@@ -1,2 +1,47 @@
-# service_center
+# Сервисный центр по ремонту техники
 
+Курсовой проект по дисциплине «Базы данных», предметная область № 17. Система хранит сведения о клиентах, технике, ремонтах, работах мастеров, запчастях и гарантийных обращениях.
+
+## Состояние проекта
+
+Реализованы модели данных, миграции и генерация демонстрационных данных. Подготовлены запросы для проверки базы. Графический интерфейс, разграничение прав сотрудников, отчёты и резервное копирование относятся к следующим этапам.
+
+## Окружение
+
+Windows 11, Python 3.14.5, PostgreSQL 18.6, uv 0.11.16. Проверенные версии библиотек — SQLAlchemy 2.0.59, psycopg2-binary 2.9.13, Alembic 1.20.1, python-dotenv 1.2.5, Faker 40.83.0, openpyxl 3.1.5. Зависимости зафиксированы в uv.lock.
+
+## Установка на чистом экземпляре
+
+1. Установить PostgreSQL 18, Python 3.14 и uv. Клонировать репозиторий и перейти в его корневую папку. Выполнить `uv sync --locked`.
+2. В psql под администратором PostgreSQL выполнить команды ниже. Если роль и база уже созданы, пропустить этот шаг.
+
+```sql
+SET password_encryption = 'scram-sha-256';
+CREATE ROLE sc_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+\password sc_owner
+CREATE DATABASE service_center OWNER sc_owner ENCODING 'UTF8';
+```
+
+3. В Bash скопировать пример командой `cp -n .env.example .env`. В локальном файле указать DB_HOST, DB_PORT, DB_NAME=service_center, DB_USER=sc_owner и DB_PASSWORD. Файл .env исключён из Git.
+4. Из корня репозитория проверить доступ и обновить схему.
+
+```bash
+uv run python check_db.py
+uv run alembic upgrade head
+uv run alembic current
+uv run alembic check
+```
+
+5. Для демонстрации на пустой схеме версии 007 один раз выполнить `uv run python -m scripts.seed`. Проверить набор запросами из [scripts/check_seed.sql](scripts/check_seed.sql). Повторная загрузка в заполненные таблицы блокируется.
+
+## Роли в проекте
+
+Владелец sc_owner применяется для миграций и начальной загрузки. Генератор записывает в app_users логины admin_sc, receptionist, storekeeper и master_01 … master_20. Это учебные записи для связи с историей статусов. PostgreSQL-роли для входа сотрудников на этом этапе ещё не создаются.
+
+## Документация
+
+- [Постановка задачи](docs/01-requirements.md)
+- [Логическая модель](docs/02-logical-model.md)
+- [ER-диаграмма и схема Crow’s Foot](docs/02-service-center.drawio)
+- [Миграции и индексы](docs/03-migrations.md)
+- [Тестовые данные и контрольные примеры](docs/04-test-data.md)
