@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.services import auth
 from app.ui.workspace import Workspace
+from app.ui.reports import ReportsTab
 
 
 class Application(tk.Tk):
@@ -65,10 +66,11 @@ class Application(tk.Tk):
         notebook = ttk.Notebook(self.panel)
         notebook.pack(fill="both", expand=True, pady=8)
         notebook.add(Workspace(notebook,self),text="  Рабочее место  ")
+        notebook.add(ReportsTab(notebook,self),text="  Отчёты  ")
         if self.user.rolname == "sc_admin":
             access = ttk.Frame(notebook,padding=15)
             notebook.add(access,text="  Сотрудники  ")
-            notebook.select(1)
+            notebook.select(access)
             ttk.Separator(access).pack(fill="x", pady=12)
             ttk.Label(access, text="Доступ сотрудников").pack(anchor="w")
             try:
