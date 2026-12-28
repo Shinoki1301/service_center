@@ -1,0 +1,106 @@
+import tkinter as tk
+from tkinter import messagebox, simpledialog, ttk
+
+import psycopg2
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.services import auth
+
+
+class Application(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Сервисный центр")
+        self.geometry("560x420")
+        self.minsize(510, 400)
+        self.engine = None
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.panel = ttk.Frame(self, padding=28)
+        self.panel.pack(fill="both", expand=True)
+        self.logout()
+
+    def clear(self):
+        self.unbind("<Return>")
+        for widget in self.panel.winfo_children():
+            widget.destroy()
+
+    def heading(self, title):
+        ttk.Label(self.panel, text=title, font=("Segoe UI", 17, "bold")).pack(anchor="w", pady=8)
+
+    def logout(self):
+        if self.engine is not None:
+            self.engine.dispose()
+        self.engine = None
+        self.user = None
+        self.clear()
+        self.heading("Вход в сервисный центр")
+        ttk.Label(self.panel, text="Логин сотрудника").pack(anchor="w")
+        self.login = ttk.Entry(self.panel)
+        self.login.pack(fill="x", pady=(5, 14))
+        ttk.Label(self.panel, text="Пароль").pack(anchor="w")
+        self.password = ttk.Entry(self.panel, show="*")
+        self.password.pack(fill="x", pady=(5, 18))
+        ttk.Button(self.panel, text="Войти", command=self.enter).pack(fill="x")
+        self.bind("<Return>", lambda event: self.enter())
+        self.login.focus_set()
+
+    def enter(self):
+        try:
+            self.engine, self.user = auth.sign_in(self.login.get().strip(), self.password.get())
+        except (ValueError, SQLAlchemyError, psycopg2.Error):
+            self.password.delete(0, "end")
+            messagebox.showerror("Вход", "Проверьте логин, пароль, блокировку и доступность PostgreSQL.")
+        else:
+            self.home()
+
+    def home(self):
+        self.clear()
+        self.heading(auth.ROLES[self.user.rolname])
+        ttk.Label(self.panel, text=self.engine.url.username).pack(anchor="w")
+        if self.user.rolname == "sc_admin":
+            ttk.Separator(self.panel).pack(fill="x", pady=12)
+            ttk.Label(self.panel, text="Доступ сотрудников").pack(anchor="w")
+            try:
+                for login, active in auth.accounts(self.engine):
+                    row = ttk.Frame(self.panel)
+                    row.pack(fill="x", pady=4)
+                    state = "вход разрешён" if active else "заблокирован"
+                    ttk.Label(row, text=f"{login}  ·  {state}").pack(side="left")
+                    ttk.Button(row, text="Заблокировать" if active else "Разблокировать",
+                               command=lambda name=login, flag=active: self.toggle(name, flag)).pack(side="right")
+            except (SQLAlchemyError, UnicodeError):
+                messagebox.showerror("Ошибка", "Не удалось получить список сотрудников.")
+        bar = ttk.Frame(self.panel)
+        bar.pack(side="bottom", fill="x")
+        ttk.Button(bar, text="Сменить пароль", command=self.change).pack(side="left")
+        ttk.Button(bar, text="Выйти", command=self.logout).pack(side="right")
+
+    def toggle(self, login, active):
+        action = "Заблокировать" if active else "Разблокировать"
+        if messagebox.askyesno("Доступ", f"{action} {login}?"):
+            try:
+                auth.set_enabled(self.engine, login, not active)
+            except (SQLAlchemyError, UnicodeError):
+                messagebox.showerror("Ошибка", "Не удалось изменить доступ.")
+            else:
+                self.home()
+
+    def change(self):
+        new = simpledialog.askstring("Смена пароля", "Новый пароль от 12 символов", show="*", parent=self)
+        if new is not None:
+            repeat = simpledialog.askstring("Смена пароля", "Повторите пароль", show="*", parent=self)
+            if new != repeat or len(new) < 12 or not new.strip():
+                messagebox.showwarning("Пароль", "Пароли должны совпадать и содержать от 12 символов.")
+            else:
+                try:
+                    auth.change_password(self.engine, new)
+                except (ValueError, SQLAlchemyError, psycopg2.Error):
+                    messagebox.showerror("Ошибка", "Не удалось изменить пароль. Проверьте доступ.")
+                else:
+                    self.logout()
+                    messagebox.showinfo("Готово", "Войдите с новым паролем.")
+
+    def close(self):
+        if self.engine is not None:
+            self.engine.dispose()
+        self.destroy()
