@@ -5,6 +5,7 @@ import psycopg2
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.services import auth
+from app.ui.workspace import Workspace
 
 
 class Application(tk.Tk):
@@ -33,6 +34,8 @@ class Application(tk.Tk):
         self.engine = None
         self.user = None
         self.clear()
+        self.minsize(510,400)
+        self.geometry("560x420")
         self.heading("Вход в сервисный центр")
         ttk.Label(self.panel, text="Логин сотрудника").pack(anchor="w")
         self.login = ttk.Entry(self.panel)
@@ -55,14 +58,22 @@ class Application(tk.Tk):
 
     def home(self):
         self.clear()
-        self.heading(auth.ROLES[self.user.rolname])
+        self.geometry("1150x710")
+        self.minsize(920,580)
+        self.heading(auth.ROLES[self.user.rolname] + "   ·   Сервисный центр")
         ttk.Label(self.panel, text=self.engine.url.username).pack(anchor="w")
+        notebook = ttk.Notebook(self.panel)
+        notebook.pack(fill="both", expand=True, pady=8)
+        notebook.add(Workspace(notebook,self),text="  Рабочее место  ")
         if self.user.rolname == "sc_admin":
-            ttk.Separator(self.panel).pack(fill="x", pady=12)
-            ttk.Label(self.panel, text="Доступ сотрудников").pack(anchor="w")
+            access = ttk.Frame(notebook,padding=15)
+            notebook.add(access,text="  Сотрудники  ")
+            notebook.select(1)
+            ttk.Separator(access).pack(fill="x", pady=12)
+            ttk.Label(access, text="Доступ сотрудников").pack(anchor="w")
             try:
                 for login, active in auth.accounts(self.engine):
-                    row = ttk.Frame(self.panel)
+                    row = ttk.Frame(access)
                     row.pack(fill="x", pady=4)
                     state = "вход разрешён" if active else "заблокирован"
                     ttk.Label(row, text=f"{login}  ·  {state}").pack(side="left")
