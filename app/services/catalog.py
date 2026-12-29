@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 import re
 
-from sqlalchemy import select, func, or_, String, cast
+from sqlalchemy import text, select, func, or_, String, cast
 from app.database import models as m
 from app.services.business_logic import get_available_quantity
 
@@ -42,6 +42,8 @@ FIELDS = {
 
 def money(value):
     try:
+        if not re.fullmatch(r"[0-9]+([.,][0-9]{1,2})?", value):
+            raise ValueError
         n = Decimal(value.replace(",", "."))
         if not n.is_finite() or not 0 <= n < 10**10 or n != n.quantize(Decimal("0.01")):
             raise ValueError
@@ -58,6 +60,8 @@ def number(value, minimum=1, maximum=2147483647):
 
 def day(value):
     try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError
         result = date.fromisoformat(value)
     except ValueError:
         raise ValueError("Укажите дату в формате ГГГГ-ММ-ДД.") from None
@@ -65,6 +69,9 @@ def day(value):
 
 
 def options(s, key):
+    if key == "responsible_master_id":
+        rows = s.execute(text("SELECT id, full_name, login FROM public.available_masters ORDER BY login"))
+        return {f"{login} · {name}": pk for pk, name, login in rows}
     queries = {
         "client_id": select(m.Client.id, m.Client.full_name, m.Client.phone),
         "model_id": select(m.DeviceModel.id, m.Manufacturer.name, m.DeviceModel.name).join_from(
@@ -72,7 +79,6 @@ def options(s, key):
         "manufacturer_id": select(m.Manufacturer.id, m.Manufacturer.name),
         "device_type_id": select(m.DeviceType.id, m.DeviceType.name),
         "device_id": select(m.Device.id, m.Device.serial_number, m.Client.full_name).join_from(m.Device, m.Client),
-        "responsible_master_id": select(m.Master.id, m.Master.full_name).where(m.Master.is_active),
         "fault_id": select(m.Fault.id, m.Fault.name),
         "service_id": select(m.Service.id, m.Service.name, m.Service.base_price),
         "part_id": select(m.Part.id, m.Part.sku, m.Part.name),

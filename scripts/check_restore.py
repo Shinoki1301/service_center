@@ -30,6 +30,8 @@ def verify(folder, port, password, expected):
             roles = (ROOT / "scripts/access.sql").read_text(encoding="utf-8-sig")
             roles = roles.split("REVOKE CREATE ON SCHEMA",1)[0]
             cur.execute(roles.replace(" LOGIN IN ROLE", " NOLOGIN IN ROLE"))
+            extra = (ROOT / "scripts/masters.sql").read_text(encoding="utf-8-sig")
+            cur.execute(extra.split("-- Объекты базы", 1)[0])
             cur.execute("CREATE DATABASE service_center OWNER sc_owner TEMPLATE template0")
     finally:
         db.close()
@@ -63,7 +65,7 @@ def verify(folder, port, password, expected):
         db.close()
 
 
-def main():
+def main(after_restore=None):
     files = latest()
     if not files:
         raise RuntimeError("Сначала создайте локальную копию.")
@@ -100,6 +102,8 @@ def main():
                 raise RuntimeError(f"pg_ctl не запустил сервер, код {result.returncode}")
             print("Сервер запущен. Восстанавливаю дамп и сравниваю данные…", flush=True)
             verify(folder,port,password,expected)
+            if after_restore is not None:
+                after_restore(folder, port, password)
         finally:
             if (folder / "data/postmaster.pid").exists():
                 print("Останавливаю временный сервер…", flush=True)

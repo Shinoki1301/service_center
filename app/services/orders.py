@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 from uuid import uuid4
 
-from sqlalchemy import select, func, update
+from sqlalchemy import text, select, func, update
 from app.database import models as m
 from app.services.catalog import O, R, H, current_status, money, number, day
 from app.services.business_logic import calculate_order_total, is_warranty_valid
@@ -67,10 +67,11 @@ def history(s, user, order, status, comment=None):
 
 
 def assign(s, order, data):
-    master = s.get(m.Master, data["responsible_master_id"])
-    if not master or not master.is_active:
-        raise ValueError("Выберите действующего мастера.")
-    order.responsible_master_id = master.id
+    master_id = s.scalar(text("SELECT id FROM public.available_masters WHERE id = :id"),
+                         {"id": data["responsible_master_id"]})
+    if master_id is None:
+        raise ValueError("Мастер недоступен. Откройте форму заново и выберите другого мастера.")
+    order.responsible_master_id = master_id
     order.problem_description = data["problem_description"]
     order.planned_issue_date = day(data["planned"]) if data["planned"] else None
     if order.planned_issue_date and order.planned_issue_date < (order.received_at.date() if order.received_at else date.today()):

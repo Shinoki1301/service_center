@@ -11,7 +11,9 @@ ROLES = {
     "sc_master": "Мастер",
     "sc_storekeeper": "Кладовщик",
 }
-EMPLOYEES = ("receptionist", "master_01", "storekeeper")
+BASE_ACCOUNTS = ("admin_sc", "receptionist", "master_01", "storekeeper")
+MASTERS = tuple(f"master_{i:02}" for i in range(1, 21))
+EMPLOYEES = ("receptionist", *MASTERS, "storekeeper")
 ACCOUNTS = ("admin_sc", *EMPLOYEES)
 
 
@@ -61,7 +63,7 @@ def accounts(engine):
         return conn.execute(text("""
             SELECT r.rolname, r.rolcanlogin
             FROM pg_catalog.pg_roles r JOIN public.app_users u ON u.login = r.rolname
-            WHERE r.rolname IN ('receptionist','master_01','storekeeper')
+            WHERE r.rolname IN ('receptionist','storekeeper') OR r.rolname ~ '^master_(0[1-9]|1[0-9]|20)$'
             ORDER BY r.rolname
         """)).all()
 

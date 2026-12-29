@@ -5,7 +5,7 @@ import warnings
 import psycopg2
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.services.auth import ACCOUNTS, make_engine, set_password
+from app.services.auth import BASE_ACCOUNTS as ACCOUNTS, make_engine, set_password
 
 
 def main():

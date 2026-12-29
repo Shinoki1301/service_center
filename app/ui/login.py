@@ -80,19 +80,41 @@ class Application(tk.Tk):
             ttk.Separator(access).pack(fill="x", pady=12)
             ttk.Label(access, text="Доступ сотрудников").pack(anchor="w")
             try:
-                for login, active in auth.accounts(self.engine):
-                    row = ttk.Frame(access)
-                    row.pack(fill="x", pady=4)
-                    state = "вход разрешён" if active else "заблокирован"
-                    ttk.Label(row, text=f"{login}  ·  {state}").pack(side="left")
-                    ttk.Button(row, text="Заблокировать" if active else "Разблокировать",
-                               command=lambda name=login, flag=active: self.toggle(name, flag)).pack(side="right")
+                self.staff_list(access)
             except (SQLAlchemyError, UnicodeError):
                 messagebox.showerror("Ошибка", "Не удалось получить список сотрудников.")
         bar = ttk.Frame(self.panel)
         bar.pack(side="bottom", fill="x")
         ttk.Button(bar, text="Сменить пароль", command=self.change).pack(side="left")
         ttk.Button(bar, text="Выйти", command=self.logout).pack(side="right")
+
+    def staff_list(self, panel):
+        frame = ttk.Frame(panel)
+        frame.pack(fill="both", expand=True, pady=8)
+        tree = ttk.Treeview(frame, columns=("login", "state"), show="headings", selectmode="browse", height=10)
+        tree.heading("login", text="Логин")
+        tree.heading("state", text="Доступ")
+        scroll = ttk.Scrollbar(frame, command=tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        tree.pack(fill="both", expand=True)
+        accounts = dict(auth.accounts(self.engine))
+        for login, active in accounts.items():
+            state = "Вход разрешён" if active else "Заблокирован"
+            tree.insert("", "end", iid=login, values=(login, state))
+
+        def select_user(event):
+            if tree.selection():
+                login = tree.selection()[0]
+                action = "Заблокировать" if accounts[login] else "Разблокировать"
+                button.configure(text=f"{action} {login}", state="normal",
+                                 command=lambda: self.toggle(login, accounts[login]))
+            else:
+                button.configure(state="disabled")
+
+        button = ttk.Button(panel, text="Выберите сотрудника", state="disabled")
+        button.pack(anchor="e")
+        tree.bind("<<TreeviewSelect>>", select_user)
 
     def toggle(self, login, active):
         action = "Заблокировать" if active else "Разблокировать"
