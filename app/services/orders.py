@@ -177,14 +177,22 @@ def details(s, pk, role):
     order = s.get(O,pk)
     if order is None:
         raise ValueError("Заказ недоступен.")
-    lines = [order.order_number, order.problem_description,
-             f"Оценка — {order.estimated_cost if order.estimated_cost is not None else '—'} ₽",
-             f"Согласовано — {order.agreed_cost if order.agreed_cost is not None else '—'} ₽",
-             f"Итого — {calculate_order_total(s,pk)} ₽"]
+    def price(value):
+        return f"{value:,.2f} ₽".replace(",", " ").replace(".", ",")
+
+    device = s.get(m.Device, order.device_id)
+    status = s.scalar(select(current_status()).select_from(O).where(O.id == pk))
+    master = s.get(m.Master, order.responsible_master_id) if order.responsible_master_id else None
+    lines = [f"Заказ {order.order_number}   ·   {status}",
+             f"Серийный номер — {device.serial_number}",
+             f"Мастер — {master.full_name if master else 'не назначен'}",
+             f"Проблема — {order.problem_description}", "",
+             "Оценка — " + (price(order.estimated_cost) if order.estimated_cost is not None else "ещё не указана"),
+             "Согласовано — " + (price(order.agreed_cost) if order.agreed_cost is not None else "нет согласованной суммы"),
+             "Итого — " + price(calculate_order_total(s, pk))]
     if role != MASTER:
-        device = s.get(m.Device,order.device_id)
         client = s.get(m.Client,device.client_id)
-        lines.append(f"{client.full_name} · {client.phone}")
+        lines.append(f"Клиент — {client.full_name} · {client.phone}")
         if order.source_warranty_id:
             lines.append("Повтор по талону " + s.get(m.Warranty, order.source_warranty_id).number)
         w = s.scalar(select(m.Warranty).where(m.Warranty.order_id==pk))
@@ -202,6 +210,23 @@ def details(s, pk, role):
             .join_from(m.UsedPart,m.Part).where(m.UsedPart.order_id==pk),
     }
     for title, q in queries.items():
-        lines.append("\n"+title)
-        lines.extend(" · ".join(str(x) for x in row if x is not None) for row in s.execute(q))
+        records = s.execute(q).all()
+        if not records:
+            continue
+        lines.append("\n" + title)
+        for row in records:
+            values = list(row)
+            if title == "История":
+                values[0] = row[0].strftime("%d.%m.%Y %H:%M")
+                values[2] = f"сотрудник № {row[2]}"
+            elif title == "Диагностика" and row[0] == row[1]:
+                values.pop()
+            elif title == "Работы":
+                values[1] = price(row[1])
+            elif title == "Резервы":
+                states = {"active": "в резерве", "used": "использован", "cancelled": "снят"}
+                values[2] = states.get(row[2], row[2])
+            elif title == "Списания":
+                values[2] = price(row[2]) + " за шт."
+            lines.append(" · ".join(str(x) for x in values if x is not None))
     return "\n".join(lines)

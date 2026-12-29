@@ -18,7 +18,7 @@ class BackupTab(ttk.Frame):
                   font=("Segoe UI",12,"bold")).pack(anchor="w")
         bar = ttk.Frame(self)
         bar.pack(fill="x",pady=12)
-        self.cloud = ttk.Button(bar,text="Создать и отправить на Яндекс Диск",
+        self.cloud = ttk.Button(bar,style="Primary.TButton",text="Создать и отправить на Яндекс Диск",
                                 command=lambda:self.start(False))
         self.local = ttk.Button(bar,text="Только локально",command=lambda:self.start(True))
         self.cloud.pack(side="left")
@@ -26,7 +26,7 @@ class BackupTab(ttk.Frame):
         ttk.Button(bar,text="Обновить журнал",command=self.refresh).pack(side="right")
         self.state = ttk.Label(self,text="Журнал операций",wraplength=790)
         self.state.pack(anchor="w",pady=5)
-        self.history = ScrolledText(self,height=10,width=80,wrap="word",font=("Consolas",10))
+        self.history = ScrolledText(self,relief="flat",background="#f2f6fb",foreground="#19324b",padx=12,pady=10,spacing3=4,height=10,width=80,wrap="word",font=("Consolas",10))
         self.history.pack(fill="both",expand=True)
         self.refresh()
         for path in (backup.ALERT, backup.RESTORE_ALERT):

@@ -5,6 +5,7 @@ import psycopg2
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.services import auth
+from app.ui import style
 from app.ui.workspace import Workspace
 from app.ui.reports import ReportsTab
 from app.ui.stock_import import ImportTab
@@ -14,12 +15,11 @@ from app.ui.backup import BackupTab
 class Application(tk.Tk):
     def __init__(self):
         super().__init__()
+        style.setup(self)
         self.title("Сервисный центр")
-        self.geometry("560x420")
-        self.minsize(510, 400)
         self.engine = None
         self.protocol("WM_DELETE_WINDOW", self.close)
-        self.panel = ttk.Frame(self, padding=28)
+        self.panel = ttk.Frame(self, padding=0)
         self.panel.pack(fill="both", expand=True)
         self.logout()
 
@@ -28,8 +28,12 @@ class Application(tk.Tk):
         for widget in self.panel.winfo_children():
             widget.destroy()
 
-    def heading(self, title):
-        ttk.Label(self.panel, text=title, font=("Segoe UI", 17, "bold")).pack(anchor="w", pady=8)
+    def heading(self, user=""):
+        bar = ttk.Frame(self.panel, style="Header.TFrame", padding=(20, 12))
+        bar.pack(fill="x")
+        ttk.Label(bar, text="Сервисный центр", style="Header.TLabel").pack(side="left")
+        if user:
+            ttk.Label(bar, text=user, style="User.TLabel").pack(side="right")
 
     def logout(self):
         if self.engine is not None:
@@ -37,17 +41,24 @@ class Application(tk.Tk):
         self.engine = None
         self.user = None
         self.clear()
-        self.minsize(510,400)
-        self.geometry("560x420")
-        self.heading("Вход в сервисный центр")
-        ttk.Label(self.panel, text="Логин сотрудника").pack(anchor="w")
-        self.login = ttk.Entry(self.panel)
+        self.heading()
+        form = ttk.Frame(self.panel, padding=(42, 22))
+        form.pack(fill="both", expand=True)
+        ttk.Label(form, text="Вход для сотрудников", font=("Segoe UI", 13, "bold")).pack(anchor="w", pady=(0, 15))
+        ttk.Label(form, text="Логин сотрудника").pack(anchor="w")
+        self.login = ttk.Entry(form)
         self.login.pack(fill="x", pady=(5, 14))
-        ttk.Label(self.panel, text="Пароль").pack(anchor="w")
-        self.password = ttk.Entry(self.panel, show="*")
+        ttk.Label(form, text="Пароль").pack(anchor="w")
+        self.password = ttk.Entry(form, show="*")
         self.password.pack(fill="x", pady=(5, 18))
-        ttk.Button(self.panel, text="Войти", command=self.enter).pack(fill="x")
+        ttk.Button(form, text="Войти", style="Primary.TButton", command=self.enter).pack(fill="x")
         self.bind("<Return>", lambda event: self.enter())
+        self.update_idletasks()
+        height = max(340, self.panel.winfo_reqheight() + 10)
+        self.minsize(480, height)
+        x = max(0, (self.winfo_screenwidth() - 500) // 2)
+        y = max(0, (self.winfo_screenheight() - height - 50) // 2)
+        self.geometry(f"500x{height}+{x}+{y}")
         self.login.focus_set()
 
     def enter(self):
@@ -61,12 +72,13 @@ class Application(tk.Tk):
 
     def home(self):
         self.clear()
-        self.geometry("1150x710")
-        self.minsize(920,580)
-        self.heading(auth.ROLES[self.user.rolname] + "   ·   Сервисный центр")
-        ttk.Label(self.panel, text=self.engine.url.username).pack(anchor="w")
+        width = min(1340, self.winfo_screenwidth() - 48)
+        height = min(800, self.winfo_screenheight() - 95)
+        self.minsize(min(960, width), min(575, height))
+        self.geometry(f"{width}x{height}+{(self.winfo_screenwidth()-width)//2}+20")
+        self.heading(f"{auth.ROLES[self.user.rolname]}    /    {self.engine.url.username}")
         notebook = ttk.Notebook(self.panel)
-        notebook.pack(fill="both", expand=True, pady=8)
+        notebook.pack(fill="both", expand=True, padx=14, pady=(14, 0))
         workspace = Workspace(notebook, self)
         notebook.add(workspace, text="  Рабочее место  ")
         if self.user.rolname == "sc_storekeeper":
@@ -77,13 +89,13 @@ class Application(tk.Tk):
             notebook.add(access,text="  Сотрудники  ")
             notebook.add(BackupTab(notebook, self), text="  Резервные копии  ")
             notebook.select(access)
-            ttk.Separator(access).pack(fill="x", pady=12)
+
             ttk.Label(access, text="Доступ сотрудников").pack(anchor="w")
             try:
                 self.staff_list(access)
             except (SQLAlchemyError, UnicodeError):
                 messagebox.showerror("Ошибка", "Не удалось получить список сотрудников.")
-        bar = ttk.Frame(self.panel)
+        bar = ttk.Frame(self.panel, padding=(18, 8))
         bar.pack(side="bottom", fill="x")
         ttk.Button(bar, text="Сменить пароль", command=self.change).pack(side="left")
         ttk.Button(bar, text="Выйти", command=self.logout).pack(side="right")
@@ -99,9 +111,12 @@ class Application(tk.Tk):
         scroll.pack(side="right", fill="y")
         tree.pack(fill="both", expand=True)
         accounts = dict(auth.accounts(self.engine))
-        for login, active in accounts.items():
+        tree.tag_configure("blocked", foreground="#a72b35", background="#fff2f2")
+        tree.tag_configure("odd", background="#f5f8fc")
+        for i, (login, active) in enumerate(accounts.items()):
             state = "Вход разрешён" if active else "Заблокирован"
-            tree.insert("", "end", iid=login, values=(login, state))
+            tree.insert("", "end", iid=login, values=(login, state),
+                        tags=("blocked",) if not active else ("odd",) if i % 2 else ())
 
         def select_user(event):
             if tree.selection():

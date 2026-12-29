@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.services import stock_import as service
 from app.ui.workspace import explain
+from app.ui.style import column
 
 
 class ImportTab(ttk.Frame):
@@ -17,7 +18,7 @@ class ImportTab(ttk.Frame):
         bar = ttk.Frame(self)
         bar.pack(fill="x")
         ttk.Button(bar, text="Выбрать CSV", command=self.choose).pack(side="left")
-        self.submit = ttk.Button(bar, text="Провести поставку", command=self.post, state="disabled")
+        self.submit = ttk.Button(bar, text="Провести поставку", style="Primary.TButton", command=self.post, state="disabled")
         self.submit.pack(side="right")
         self.name = ttk.Label(bar, text="Файл не выбран")
         self.name.pack(side="left", padx=12)
@@ -31,10 +32,10 @@ class ImportTab(ttk.Frame):
         grid.columnconfigure(0, weight=1)
         labels = ["Строка", "Артикул", "Деталь", "Было", "Приход", "Станет", "Проверка"]
         self.table = ttk.Treeview(grid, show="headings", columns=labels)
-        for label, width in zip(labels, (62,155,210,65,75,70,330)):
+        for label in labels:
             self.table.heading(label, text=label)
-            self.table.column(label, width=width, minwidth=55)
-        self.table.tag_configure("error", foreground="#a52420")
+            column(self.table, label, label)
+        self.table.tag_configure("error", background="#fff1ef", foreground="#942820")
         self.table.grid(row=0, column=0, sticky="nsew")
         y = ttk.Scrollbar(grid, command=self.table.yview)
         x = ttk.Scrollbar(grid, orient="horizontal", command=self.table.xview)

@@ -4,6 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import models as m
+from app.ui.style import column
 from app.services import catalog as c, orders as o
 
 
@@ -31,12 +32,21 @@ def show_text(parent, title, content):
     win = tk.Toplevel(parent)
     win.title(title)
     win.transient(parent.winfo_toplevel())
-    box = tk.Text(win, width=82, height=28, wrap="word", padx=18, pady=14, font=("Segoe UI", 11))
+    box = tk.Text(win, relief="flat", spacing3=4, foreground="#19324b", width=82, height=24, wrap="word", padx=18, pady=14, font=("Segoe UI", 11))
     scroll = ttk.Scrollbar(win, command=box.yview)
     box.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right",fill="y")
     box.pack(fill="both",expand=True)
-    box.insert("1.0",content)
+    box.tag_configure("section", font=("Segoe UI", 11, "bold"), foreground="#155baa", spacing1=5)
+    box.tag_configure("title", font=("Segoe UI", 15, "bold"), spacing3=9)
+    for i, line in enumerate(content.splitlines()):
+        tag = ""
+        if title == "Карточка заказа":
+            if i == 0:
+                tag = "title"
+            elif line in ("История", "Диагностика", "Работы", "Резервы", "Списания"):
+                tag = "section"
+        box.insert("end", line + "\n", tag)
     box.configure(state="disabled")
     win.grab_set()
 
@@ -71,8 +81,13 @@ class Form(tk.Toplevel):
             self.inputs[key] = widget
         if choices:
             ttk.Label(panel,text="Введите часть названия и раскройте список стрелкой.").pack(anchor="w",pady=6)
-        ttk.Button(panel,text="Сохранить",command=self.save).pack(fill="x",pady=(14,0))
+        ttk.Button(panel,text="Сохранить",style="Primary.TButton",command=self.save).pack(fill="x",pady=(14,0))
         self.bind("<Escape>",lambda e:self.destroy())
+        self.update_idletasks()
+        root = parent.winfo_toplevel()
+        x = root.winfo_rootx() + (root.winfo_width() - self.winfo_reqwidth()) // 2
+        y = root.winfo_rooty() + (root.winfo_height() - self.winfo_reqheight()) // 2
+        self.geometry(f"+{max(0,x)}+{max(0,y)}")
         self.grab_set()
         next(iter(self.inputs.values())).focus_set()
 
@@ -104,7 +119,7 @@ class Form(tk.Toplevel):
 
 class Workspace(ttk.Frame):
     def __init__(self, parent, app):
-        super().__init__(parent)
+        super().__init__(parent, padding=(8, 4))
         self.app = app
         self.role = app.user.rolname
         self.sections = c.SECTIONS[self.role]
@@ -121,21 +136,25 @@ class Workspace(ttk.Frame):
         self.term.bind("<Return>",lambda e:self.load(0))
         self.exact = tk.BooleanVar()
         ttk.Checkbutton(nav,text="Точно",variable=self.exact).pack(side="left",padx=5)
-        ttk.Button(nav,text="Найти",command=lambda:self.load(0)).pack(side="left")
+        ttk.Button(nav,text="Найти",style="Primary.TButton",command=lambda:self.load(0)).pack(side="left")
         ttk.Button(nav,text="Сбросить",command=self.switch).pack(side="left",padx=4)
         self.tools = ttk.Frame(self)
         self.tools.pack(fill="x",pady=6)
         footer = ttk.Frame(self)
         footer.pack(side="bottom",fill="x",pady=8)
-        self.info = ttk.Label(footer)
+        self.info = ttk.Label(footer, style="Muted.TLabel")
         self.info.pack(side="left")
+        self.pages = {}
         for label,delta in [("Далее",1),("Назад",-1),("Обновить",0)]:
-            ttk.Button(footer,text=label,command=lambda d=delta:self.load(self.index+d)).pack(side="right")
+            button = ttk.Button(footer, text=label, command=lambda d=delta:self.load(self.index+d))
+            button.pack(side="right", padx=(5, 0))
+            self.pages[delta] = button
         grid = ttk.Frame(self)
         grid.pack(fill="both",expand=True)
         grid.columnconfigure(0,weight=1)
         grid.rowconfigure(0,weight=1)
         self.tree = ttk.Treeview(grid,show="headings",selectmode="browse")
+        self.tree.tag_configure("odd", background="#f5f8fc")
         self.tree.grid(row=0,column=0,sticky="nsew")
         sy = ttk.Scrollbar(grid,command=self.tree.yview)
         sx = ttk.Scrollbar(grid,orient="horizontal",command=self.tree.xview)
@@ -147,6 +166,7 @@ class Workspace(ttk.Frame):
         self.switch()
 
     def switch(self,event=None):
+        self.category.selection_clear()
         self.model = self.sections[self.category.current()]
         self.sort, self.desc, self.index = 0, True, 0
         self.term.delete(0,"end")
@@ -157,7 +177,7 @@ class Workspace(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         self.tree["columns"] = [f"c{i}" for i in range(len(self.labels))]
         for i,label in enumerate(self.labels):
-            self.tree.column(f"c{i}",width=65 if i==0 else 158,minwidth=56)
+            column(self.tree, f"c{i}", label, orders=self.model is c.O)
         self.load(0)
 
     def order_by(self,i):
@@ -180,11 +200,16 @@ class Workspace(ttk.Frame):
             arrow = (" ↓" if self.desc else " ↑") if i==self.sort else ""
             self.tree.heading(f"c{i}",text=label+arrow,command=lambda n=i:self.order_by(n))
         self.tree.delete(*self.tree.get_children())
-        for row in rows:
-            self.tree.insert("","end",iid=str(row[0]),values=["" if v is None else str(v) for v in row])
+        for i, row in enumerate(rows):
+            values = ["" if v is None else str(v) for v in row]
+            if self.model is c.O:
+                values[6] = row[6].strftime("%Y-%m-%d %H:%M")
+            self.tree.insert("", "end", iid=str(row[0]), tags=("odd",) if i % 2 else (), values=values)
         if select_id and self.tree.exists(str(select_id)):
             self.tree.selection_set(str(select_id))
             self.tree.see(str(select_id))
+        self.pages[-1].configure(state="disabled" if self.index == 0 else "normal")
+        self.pages[1].configure(state="disabled" if (self.index+1)*c.PAGE >= total else "normal")
         self.info.config(text=f"Записей {total}     Страница {self.index+1} из {max(1,(total+c.PAGE-1)//c.PAGE)}")
         self.toolbar()
 
@@ -208,7 +233,12 @@ class Workspace(ttk.Frame):
         if not buttons:
             ttk.Label(self.tools,text="Выберите строку для просмотра").pack(side="left")
         for name in buttons:
-            ttk.Button(self.tools,text=name,command=lambda a=name:self.run(a,pk)).pack(side="left",padx=(0,4))
+            style = "TButton"
+            if name in ("Добавить", o.NEW, o.ISSUE, o.READY):
+                style = "Primary.TButton"
+            elif name in ("Удалить", o.CANCEL):
+                style = "Danger.TButton"
+            ttk.Button(self.tools, text=name, style=style, command=lambda a=name:self.run(a,pk)).pack(side="left",padx=(0,4))
 
     def open_row(self,event):
         row = self.tree.identify_row(event.y)

@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.services import reports
 from app.services.report_export import export
 from app.ui.workspace import explain
+from app.ui.style import column
 
 
 class ReportsTab(ttk.Frame):
@@ -33,7 +34,7 @@ class ReportsTab(ttk.Frame):
             ttk.Label(filters, text=label).pack(side="left")
             ttk.Entry(filters, textvariable=variable, width=13).pack(side="left", padx=6)
         ttk.Label(filters, text="ГГГГ-ММ-ДД").pack(side="left")
-        ttk.Button(filters, text="Сформировать", command=self.build).pack(side="right")
+        ttk.Button(filters, text="Сформировать", style="Primary.TButton", command=self.build).pack(side="right")
         self.threshold = ttk.Frame(filters)
         ttk.Label(self.threshold, text="Минимум заказов").pack(side="left")
         ttk.Entry(self.threshold, textvariable=self.minimum, width=6).pack(side="left", padx=5)
@@ -79,9 +80,10 @@ class ReportsTab(ttk.Frame):
         for i, name in enumerate(r.columns):
             key = f"c{i}"
             self.table.heading(key, text=name)
-            self.table.column(key, width=190 if name in ("Мастер","Деталь","Принят","Неисправность") else 148)
-        for row in r.rows:
-            self.table.insert("", "end", values=[str(value) for value in row])
+            column(self.table, key, name)
+        self.table.tag_configure("odd", background="#f5f8fc")
+        for i, row in enumerate(r.rows):
+            self.table.insert("", "end", tags=("odd",) if i % 2 else (), values=[str(value) for value in row])
         summary = f"Строк: {len(r.rows)}"
         if r.title == reports.REPEATS:
             summary += f"   ·   По гарантии: {sum(row[-1] == 'Да' for row in r.rows)}"
