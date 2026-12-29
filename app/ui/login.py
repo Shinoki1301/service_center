@@ -8,6 +8,7 @@ from app.services import auth
 from app.ui.workspace import Workspace
 from app.ui.reports import ReportsTab
 from app.ui.stock_import import ImportTab
+from app.ui.backup import BackupTab
 
 
 class Application(tk.Tk):
@@ -74,6 +75,7 @@ class Application(tk.Tk):
         if self.user.rolname == "sc_admin":
             access = ttk.Frame(notebook,padding=15)
             notebook.add(access,text="  Сотрудники  ")
+            notebook.add(BackupTab(notebook, self), text="  Резервные копии  ")
             notebook.select(access)
             ttk.Separator(access).pack(fill="x", pady=12)
             ttk.Label(access, text="Доступ сотрудников").pack(anchor="w")

@@ -1,3 +1,5 @@
+from pathlib import Path
+from dotenv import dotenv_values
 from psycopg2 import sql
 from psycopg2.extensions import encrypt_password
 from sqlalchemy import URL, create_engine, text
@@ -14,8 +16,14 @@ ACCOUNTS = ("admin_sc", *EMPLOYEES)
 
 
 def make_engine(login, password):
+    root = Path(__file__).resolve().parents[2]
+    # Для рабочего места достаточно файла .env.client без пароля владельца.
+    config = root / ".env.client"
+    data = dotenv_values(config if login != "postgres" and config.exists() else root / ".env", interpolate=False)
+    if not all(data.get(k) for k in ("DB_HOST","DB_PORT","DB_NAME")):
+        raise ValueError("Проверьте DB_HOST, DB_PORT и DB_NAME.")
     url = URL.create("postgresql+psycopg2", username=login, password=password,
-                     host="localhost", port=5432, database="service_center")
+                     host=data["DB_HOST"], port=int(data["DB_PORT"]), database=data["DB_NAME"])
     return create_engine(url, poolclass=NullPool, hide_parameters=True,
                          connect_args={"connect_timeout": 5, "require_auth": "scram-sha-256"})
 
